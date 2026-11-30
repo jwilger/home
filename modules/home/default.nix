@@ -45,6 +45,7 @@ in
     ./git.nix
     ./helix
     ./hindsight.nix
+    ./ironclaw.nix
     ./lazygit.nix
     ./lanyard.nix
     ./packages.nix
