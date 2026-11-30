@@ -221,6 +221,12 @@ let
       ${lib.getExe config.jwilger.codex.reconcile}
     '';
   };
+  # Hindsight 1.3.0 passes an httpx.Timeout to AsyncOpenAI. OpenAI 3 uses
+  # httpx2, which rejects that timeout during startup as of httpx2 2.17.0.
+  # Remove the pin once Hindsight uses the SDK's timeout type.
+  daemonConstraints = pkgs.writeText "hindsight-daemon-constraints.txt" ''
+    openai==2.54.0
+  '';
   launchDaemon = pkgs.writeShellApplication {
     name = "launch-hindsight-daemon";
     runtimeInputs = [
@@ -265,7 +271,10 @@ let
       source ${lib.escapeShellArg credentialEnv}
       set +a
       export HINDSIGHT_CONFIG=${lib.escapeShellArg daemonConfig}
-      exec ${lib.getExe launchDaemon}
+      export UV_CONSTRAINT=${lib.escapeShellArg daemonConstraints}
+      ${lib.getExe launchDaemon}
+      # The vendor launcher can log a startup failure and still exit zero.
+      curl --fail --silent --show-error --max-time 3 http://127.0.0.1:9077/health > /dev/null
     '';
   };
   importCodex = pkgs.writeShellApplication {
@@ -473,7 +482,9 @@ in
     export HINDSIGHT_API_LLM_OLLAMA_NUM_CTX=32768
     export HINDSIGHT_API_LLM_MAX_CONCURRENT=1
     export HINDSIGHT_API_LLM_TIMEOUT=600
-    export HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS=8192
+    # The coding-agent retain strategies use 12,000-character chunks.
+    # Hindsight requires a higher completion limit. Leave half the context for input.
+    export HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS=16384
     export HINDSIGHT_API_EMBEDDINGS_PROVIDER=openai
     export HINDSIGHT_API_EMBEDDINGS_OPENAI_BASE_URL=http://${embeddingHost}/v1
     export HINDSIGHT_API_EMBEDDINGS_OPENAI_MODEL=${embeddingModel}

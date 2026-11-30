@@ -361,6 +361,9 @@
                   test "$HINDSIGHT_API_LLM_PROVIDER" = ollama
                   test "$HINDSIGHT_API_LLM_MODEL" = qwen3-coder:30b
                   test "$HINDSIGHT_API_LLM_BASE_URL" = http://100.98.58.77:11434
+                  # Hindsight validates the coding-agent strategy chunk size against this limit.
+                  test "$HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS" -gt 12000
+                  test "$HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS" -lt "$HINDSIGHT_API_LLM_OLLAMA_NUM_CTX"
                   test "$HINDSIGHT_API_EMBEDDINGS_PROVIDER" = openai
                   test "$HINDSIGHT_API_EMBEDDINGS_OPENAI_BASE_URL" = http://127.0.0.1:11435/v1
                   test "$HINDSIGHT_API_EMBEDDINGS_OPENAI_MODEL" = qwen3-embedding:0.6b
