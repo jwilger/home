@@ -25,9 +25,10 @@ on:
         type: string
         default: ''
 
-# All updaters push to the default branch; run them one at a time.
+# GitHub keeps only one waiting run per group and cancels the rest, so a
+# shared group would drop updaters; each package queues only behind itself.
 concurrency:
-  group: update-agent-packages
+  group: update-pin-${{ inputs.package }}
   cancel-in-progress: false
 
 jobs:
@@ -79,6 +80,12 @@ jobs:
           git config user.email "$BOT@users.noreply.github.com"
           git add -- "$MODULE"
           git commit -m "chore: update $LABEL"
-          # Someone may have pushed while the package was building.
-          git pull --rebase
-          git push
+          # Another updater may have pushed while this package was building.
+          for attempt in 1 2 3 4 5; do
+            git pull --rebase
+            if git push; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          exit 1

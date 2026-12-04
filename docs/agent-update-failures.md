@@ -72,6 +72,10 @@ there was no retry for a transient gateway error (the 504).
 - **One workflow, four callers.** `.github/workflows/update-pin.yml` updates,
   builds the package the machines install (`nix build .#<name>`), then commits.
   The hand-written build expression that broke on 10-04 is gone.
+- **Updaters do not cancel each other.** The first trial of the shared
+  workflow (runs 47380764199, 47380770552) showed that a concurrency group
+  shared by all four cancels every waiting run but the newest. Each package now
+  has its own group, and a push that loses a race is rebased and retried.
 - **Claude Desktop and Claude Code have updaters**, and Claude Code is a pinned
   Nix package instead of a self-updating install.
 - **Machines apply the result themselves** through the `home-auto-apply` timer.
