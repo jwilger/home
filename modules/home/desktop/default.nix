@@ -5,7 +5,6 @@
     (import ./claude-desktop.nix)
     (import ./computer-control-probe.nix)
     (import ./hyprland.nix)
-    (import ./insync)
     (import ./nignite.nix)
     (import ./noctalia.nix)
     (import ./onepassword.nix)

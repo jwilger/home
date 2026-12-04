@@ -80,7 +80,7 @@ in
     # NixOS owns the compositor on the T14. Keeping it out of the Home Manager
     # profile ensures hyprctl and the running Hyprland always come from the
     # same package set.
-    package = if config.jwilger.hostProfile == "jwilger-t14" then null else pkgs.hyprland;
+    package = null;
     portalPackage = null;
     # UWSM owns the graphical session lifecycle. Home Manager's separate
     # hyprland-session target races UWSM during login and can stop the session.
@@ -163,62 +163,33 @@ in
         binds.window_direction_monitor_fallback = true;
         animations.enabled = true;
         cursor = {
-          default_monitor =
-            if config.jwilger.hostProfile == "jwilger-t14" then
-              "desc:Apple Computer Inc StudioDisplay"
-            else
-              "DP-3";
+          default_monitor = "desc:Apple Computer Inc StudioDisplay";
           no_hardware_cursors = 0;
         };
       };
 
-      monitor =
-        if config.jwilger.hostProfile == "jwilger-t14" then
-          [
+      monitor = [
+        {
+          _args = [
             {
-              _args = [
-                {
-                  output = "eDP-1";
-                  mode = "2880x1800@60";
-                  position = "0x540";
-                  scale = 2.0;
-                }
-              ];
-            }
-            {
-              _args = [
-                {
-                  output = "desc:Apple Computer Inc StudioDisplay";
-                  mode = "5120x2880@60";
-                  position = "1440x0";
-                  scale = 2.0;
-                }
-              ];
-            }
-          ]
-        else
-          [
-            {
-              _args = [
-                {
-                  output = "DP-3";
-                  mode = "5120x2880@60";
-                  position = "auto";
-                  scale = 2.0;
-                }
-              ];
-            }
-            {
-              _args = [
-                {
-                  output = "";
-                  mode = "preferred";
-                  position = "auto";
-                  scale = "auto";
-                }
-              ];
+              output = "eDP-1";
+              mode = "2880x1800@60";
+              position = "0x540";
+              scale = 2.0;
             }
           ];
+        }
+        {
+          _args = [
+            {
+              output = "desc:Apple Computer Inc StudioDisplay";
+              mode = "5120x2880@60";
+              position = "1440x0";
+              scale = 2.0;
+            }
+          ];
+        }
+      ];
 
       layer_rule = [
         {

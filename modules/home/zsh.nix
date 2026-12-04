@@ -74,10 +74,6 @@
       gci = "git commit";
       gco = "git checkout";
     }
-    // lib.optionalAttrs (config.jwilger.hostProfile == "gregor") {
-      nix-switch = "sudo nixos-rebuild switch --flake /etc/nixos#gregor";
-      nix-switchu = "sudo nixos-rebuild switch --upgrade --flake /etc/nixos#gregor";
-    }
     // lib.optionalAttrs (config.jwilger.hostProfile == "jwilger-t14") {
       fleet-update = "sudo tenkr-fleet-update";
       fleet-status = "systemctl status tenkr-fleet-update.service tenkr-fleet-update.timer";

@@ -85,7 +85,7 @@
         let
           matches = builtins.filter (
             package: (package.pname or null) == pname
-          ) self.homeConfigurations."jwilger@gregor".config.home.packages;
+          ) self.homeConfigurations."jwilger@jwilger-t14".config.home.packages;
         in
         assert builtins.length matches == 1;
         builtins.head matches;
@@ -122,14 +122,13 @@
       };
 
       homeConfigurations = {
-        "jwilger@gregor" = mkHome "gregor";
         "jwilger@jwilger-t14" = mkHome "jwilger-t14";
       };
 
       packages.${system} = {
         hyprland-pointer-adapter = hyprlandPointerAdapter;
-        codex = self.homeConfigurations."jwilger@gregor".config.programs.codex.package;
-        claude-code = self.homeConfigurations."jwilger@gregor".config.jwilger.claudeCode.package;
+        codex = self.homeConfigurations."jwilger@jwilger-t14".config.programs.codex.package;
+        claude-code = self.homeConfigurations."jwilger@jwilger-t14".config.jwilger.claudeCode.package;
         chatgpt = homePackage "chatgpt";
         claude-desktop = homePackage "claude-desktop";
       };
@@ -140,7 +139,6 @@
             files = host: self.homeConfigurations."jwilger@${host}".config.xdg.configFile;
             key = "wireplumber/wireplumber.conf.d/60-t14-desk-audio.conf";
           in
-          assert !(builtins.hasAttr key (files "gregor"));
           assert (files "jwilger-t14").${key}.enable;
           pkgs.runCommand "check-t14-audio"
             {
@@ -178,7 +176,7 @@
             '';
         tmux-clipboard =
           let
-            homeConfig = self.homeConfigurations."jwilger@gregor".config;
+            homeConfig = self.homeConfigurations."jwilger@jwilger-t14".config;
           in
           pkgs.runCommand "check-tmux-clipboard"
             {
@@ -273,7 +271,7 @@
           '';
         claude-code-statusline =
           let
-            claudeCode = self.homeConfigurations."jwilger@gregor".config.jwilger.claudeCode;
+            claudeCode = self.homeConfigurations."jwilger@jwilger-t14".config.jwilger.claudeCode;
             statusLine = pkgs.lib.getExe claudeCode.statusLine;
           in
           pkgs.runCommand "check-claude-code-statusline"
@@ -333,16 +331,12 @@
               test "$(stat -c %a "$settings")" = 600
               touch "$out"
             '';
-        gregor = self.homeConfigurations."jwilger@gregor".activationPackage;
         jwilger-t14 = self.homeConfigurations."jwilger@jwilger-t14".activationPackage;
         hindsight-integration =
           pkgs.runCommand "check-hindsight-integration" { nativeBuildInputs = [ pkgs.jq ]; }
             ''
-              for profile in gregor jwilger-t14; do
-                homeFiles="${self.homeConfigurations."jwilger@gregor".activationPackage}/home-files"
-                if [ "$profile" = jwilger-t14 ]; then
-                  homeFiles="${self.homeConfigurations."jwilger@jwilger-t14".activationPackage}/home-files"
-                fi
+              for profile in jwilger-t14; do
+                homeFiles="${self.homeConfigurations."jwilger@jwilger-t14".activationPackage}/home-files"
 
                 jq -e '
                   .serverMode == "self-hosted" and
@@ -453,11 +447,8 @@
               touch "$out"
             '';
         voxtype-integration = pkgs.runCommand "check-voxtype-integration" { } ''
-          for profile in gregor jwilger-t14; do
-            homeFiles="${self.homeConfigurations."jwilger@gregor".activationPackage}/home-files"
-            if [ "$profile" = jwilger-t14 ]; then
-              homeFiles="${self.homeConfigurations."jwilger@jwilger-t14".activationPackage}/home-files"
-            fi
+          for profile in jwilger-t14; do
+            homeFiles="${self.homeConfigurations."jwilger@jwilger-t14".activationPackage}/home-files"
             config="$homeFiles/.config/voxtype/config.toml"
             service="$homeFiles/.config/systemd/user/voxtype.service"
             hyprland="$homeFiles/.config/hypr/hyprland.lua"
@@ -495,11 +486,10 @@
             }
             ''
               lua ${./tests/hyprland-desktop-controls.lua} ${./modules/home/desktop/hyprland/desktop-controls.lua}
-              lua ${./tests/hyprland-generated-config.lua} ${generatedConfig "gregor"} gregor
               lua ${./tests/hyprland-generated-config.lua} ${generatedConfig "jwilger-t14"} jwilger-t14
               python ${./tests/noctalia-desktop-controls.py} ${./modules/home/desktop/noctalia} ${plugin}
               python ${./tests/verify-hyprland-config.py} ${pkgs.hyprland}/bin/Hyprland \
-                ${./modules/home/desktop/hyprland} ${generatedConfig "gregor"} ${generatedConfig "jwilger-t14"}
+                ${./modules/home/desktop/hyprland} ${generatedConfig "jwilger-t14"}
               touch "$out"
             '';
         noctalia-startup-order = pkgs.runCommand "check-noctalia-startup" { } ''

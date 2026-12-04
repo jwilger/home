@@ -9,7 +9,7 @@ check:
 format:
     nix fmt
 
-build profile="jwilger@gregor":
+build profile="jwilger@jwilger-t14":
     nix build ".#homeConfigurations.\"{{profile}}\".activationPackage"
 
 capture-noctalia:

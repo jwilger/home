@@ -121,9 +121,6 @@ in
         wlogout
         xdg-utils
       ]
-      ++ lib.optionals (config.jwilger.hostProfile == "gregor") [
-        telegram-desktop
-      ]
     )
     ++ helixTooling
     ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux helixToolingLinux;

@@ -32,7 +32,6 @@ in
 {
   imports = [
     ./abduco.nix
-    ./ai-bot
     ./auto-apply.nix
     ./aws.nix
     ./bat.nix
@@ -64,7 +63,6 @@ in
   options.jwilger.hostProfile = lib.mkOption {
     type = lib.types.nullOr (
       lib.types.enum [
-        "gregor"
         "jwilger-t14"
       ]
     );
@@ -76,7 +74,7 @@ in
     assertions = [
       {
         assertion = config.jwilger.hostProfile != null;
-        message = "jwilger.hostProfile must be set to gregor or jwilger-t14";
+        message = "jwilger.hostProfile must be set to jwilger-t14";
       }
     ];
 

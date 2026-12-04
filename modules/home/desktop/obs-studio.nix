@@ -61,7 +61,6 @@ let
 in
 lib.mkIf
   (builtins.elem config.jwilger.hostProfile [
-    "gregor"
     "jwilger-t14"
   ])
   {

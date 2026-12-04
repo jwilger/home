@@ -3,18 +3,17 @@
 Public, reusable Home Manager configuration for John Wilger's Linux workstations.
 
 The flake exports `homeModules.jwilger`, `homeModules.default`, and standalone
-configurations for `jwilger@gregor` and `jwilger@jwilger-t14`. Consumers must
+configuration for `jwilger@jwilger-t14`. Consumers must
 set `jwilger.hostProfile` and should pin this flake to an immutable commit.
 
 ```nix
 home-manager.users.jwilger = {
   imports = [ inputs.jwilger-home.homeModules.jwilger ];
-  jwilger.hostProfile = "gregor";
+  jwilger.hostProfile = "jwilger-t14";
 };
 ```
 
-Run `just check`, or build either standalone profile with
-`just build jwilger@gregor` and `just build jwilger@jwilger-t14`.
+Run `just check`, or build the standalone profile with `just build`.
 
 Noctalia starts from a repository-owned immutable baseline that activation
 copies into writable user configuration. After intentional UI changes, run
@@ -105,7 +104,6 @@ monitor-transfer shortcuts safely do nothing. Hyprland preserves any windows
 migrated from an unplugged output; their workspaces remain available in the bar
 and return to their assigned display when it reconnects. Workspace events,
 reloads, startup, and hotplug do not automatically reconcile the two banks.
-Gregor keeps its ordinary single-bank 1–9 workspace configuration.
 
 Home Manager installs the pinned upstream **Hyprland Layout Switcher** plugin
 (`maddingo/hypr-layout-switcher`, version 0.1.1) and enables it in both Noctalia
