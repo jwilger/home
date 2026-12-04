@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Pin a desktop app to the newest release in its vendor's APT repository.
+
+The index supplies the version, the immutable pool path and the SHA-256, so
+the pin always names a download that stays available after later releases.
+"""
+import argparse
+import pathlib
+
+import pinlib
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+APPS = {
+    'chatgpt': {
+        'label': 'ChatGPT',
+        'repository': 'https://persistent.oaistatic.com/codex-app-prod/linux/deb',
+        'module': 'modules/home/desktop/chatgpt.nix',
+    },
+    'claude-desktop': {
+        'label': 'Claude Desktop',
+        'repository': 'https://downloads.claude.ai/claude-desktop/apt/stable',
+        'module': 'modules/home/desktop/claude-desktop.nix',
+    },
+}
+INDEX = 'dists/stable/main/binary-amd64/Packages'
+
+
+def stanzas(index):
+    for block in index.replace('\r\n', '\n').split('\n\n'):
+        fields = {}
+        for line in block.splitlines():
+            # Continuation lines belong to multi-line fields we do not read.
+            if line[:1] in (' ', '\t') or ':' not in line:
+                continue
+            name, value = line.split(':', 1)
+            fields[name] = value.strip()
+        if fields:
+            yield fields
+
+
+def newest(index, package):
+    """Return (version, sha256) of the highest amd64 release, validating its path."""
+    releases = {}
+    for fields in stanzas(index):
+        if fields.get('Package') != package or fields.get('Architecture') != 'amd64':
+            continue
+        version = fields.get('Version', '')
+        expected = f'pool/main/{package[0]}/{package}/{package}_{version}_amd64.deb'
+        if fields.get('Filename') != expected:
+            raise ValueError(f'Unexpected pool path for {package} {version}: {fields.get("Filename")!r}')
+        releases[pinlib.version_key(version)] = (version, fields.get('SHA256', ''))
+    if not releases:
+        raise ValueError(f'No amd64 {package} release in the repository index')
+    return releases[max(releases)]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('app', choices=sorted(APPS))
+    parser.add_argument('--index', type=pathlib.Path, help='Use a saved Packages index')
+    parser.add_argument('--module', type=pathlib.Path)
+    args = parser.parse_args()
+    app = APPS[args.app]
+    index = args.index.read_text() if args.index else pinlib.fetch(f'{app["repository"]}/{INDEX}')
+    version, sha256 = newest(index, args.app)
+    pinlib.rewrite_pin(args.module or ROOT / app['module'], version, pinlib.sri(sha256), app['label'])
+
+
+if __name__ == '__main__':
+    main()

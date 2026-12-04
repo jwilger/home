@@ -4,11 +4,14 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
 import tarfile
 import tempfile
+
+import pinlib
 
 ASSET = 'codex-package-x86_64-unknown-linux-musl.tar.gz'
 CHECKSUMS = 'codex-package_SHA256SUMS'
@@ -64,8 +67,15 @@ def update(release, archive, checksums, module):
 
 
 def download(url, target):
-    subprocess.run(['curl', '--fail', '--location', '--retry', '3', '--connect-timeout', '30',
-                    '--max-time', '600', '--output', str(target), url], check=True)
+    # Anonymous GitHub API calls share a small per-address quota with every
+    # other job on a hosted runner; a token gives the request its own quota.
+    token = os.environ.get('GITHUB_TOKEN', '')
+    config = ''
+    if token and url.startswith('https://api.github.com/'):
+        if not re.fullmatch(r'[A-Za-z0-9_.-]+', token):
+            raise ValueError('GITHUB_TOKEN has an unexpected format')
+        config = f'header = "Authorization: Bearer {token}"\n'
+    pinlib.fetch(url, target, config)
 
 
 def main():

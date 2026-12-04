@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Apply this configuration's source patches to the ChatGPT desktop bundles.
+
+Upstream ships minified JavaScript, so identifier names, quote styles, default
+parameters and bundle file names change between releases. Each patch therefore
+anchors on what the code does, not on how one release happened to spell it, and
+must match exactly once across all bundles. A failed match reports the nearby
+upstream source so the pattern can be adapted without unpacking the release.
+"""
+import argparse
+import json
+import pathlib
+import re
+import sys
+
+IDENTIFIER = r'[A-Za-z_$][A-Za-z0-9_$]*'
+QUOTE = r'["\'`]'
+# A module binding as minifiers emit it: `fs`, `fs.default`, `fs()` or
+# `fs.promises`.
+MODULE = rf'{IDENTIFIER}(?:\(\)|\.default|\.promises)?'
+
+
+class PatchError(Exception):
+    pass
+
+
+def context(sources, anchor, width=240):
+    """Show upstream source around an anchor, for a pattern that stopped matching."""
+    found = []
+    for path, source in sources.items():
+        for match in re.finditer(anchor, source):
+            start, end = max(0, match.start() - width), match.end() + width
+            found.append(f'{path.name}@{match.start()}: {source[start:end]}')
+    return '\n'.join(found[:4]) or f'(anchor {anchor!r} is absent from every bundle)'
+
+
+def single(name, pattern, sources, anchor):
+    matches = [(path, match) for path, source in sources.items()
+               for match in pattern.finditer(source)]
+    if len(matches) != 1:
+        raise PatchError(
+            f'{name}: expected exactly one match, found {len(matches)}.\n'
+            f'Upstream source near the anchor:\n{context(sources, anchor)}'
+        )
+    return matches[0]
+
+
+WATCHER = re.compile(
+    rf'(?P<head>async start\([^(){{}}]*\)\{{)'
+    rf'(?=[^{{}}]{{0,200}}?{QUOTE}Starting git repo watcher{QUOTE})'
+)
+
+
+def git_watcher(sources):
+    """Leave the git repository watcher stopped."""
+    path, match = single('git-watcher', WATCHER, sources, 'Starting git repo watcher')
+    return path, match, match['head'] + 'return;'
+
+
+PLUGIN_COPY = re.compile(
+    rf'if\((?P<condition>{QUOTE}win32{QUOTE}!==?(?:{IDENTIFIER}\(\)|{IDENTIFIER})\.platform'
+    rf'|(?:{IDENTIFIER}\(\)|{IDENTIFIER})\.platform!==?{QUOTE}win32{QUOTE})\)'
+    rf'return void (?P<copy>await (?P<fs>{MODULE})\.cp\({IDENTIFIER},(?P<destination>{IDENTIFIER}),'
+    rf'\{{recursive:!0,verbatimSymlinks:!0\}}\));'
+)
+
+
+def plugin_copy(sources):
+    """Make the staged copy of the bundled plugins owner-writable.
+
+    Node's cp preserves read-only Nix-store modes. The app then edits plugin
+    manifests and removes staging directories, so only the private copy is
+    made writable, without following symlinks back to the store.
+    """
+    path, match = single('plugin-copy', PLUGIN_COPY, sources, 'verbatimSymlinks')
+    fs, destination = match['fs'], match['destination']
+    return path, match, (
+        f'if({match["condition"]}){{{match["copy"]};'
+        f'await(async function writable(p){{let s=await {fs}.lstat(p);'
+        f'if(s.isSymbolicLink())return;await {fs}.chmod(p,s.mode|128);'
+        f'if(s.isDirectory())for(let name of await {fs}.readdir(p))await writable(p+"/"+name)'
+        f'}})({destination});return}}'
+    )
+
+
+EXECUTOR = re.compile(
+    rf'(?P<prefix>async function(?: {IDENTIFIER})?\(\{{executorPluginRoot:'
+    rf'(?P<destination>{IDENTIFIER}),resourcesPath:(?P<resources>{IDENTIFIER})\}}\)'
+    rf'\{{let (?P<entry>{IDENTIFIER})=await {IDENTIFIER}\('
+    rf'\{{useWsl:!1,resourcesPath:(?P=resources)\}}\);'
+    rf'return (?:(?P=entry)==null|null==(?P=entry))\?null:\()'
+    rf'(?P<copy>await (?P<fs>{MODULE})\.cp\('
+    rf'(?P=entry)\.cwd,(?P=destination),\{{recursive:!0\}}\))'
+)
+
+
+def executor(sources):
+    """Repair Nix-store modes on the Local Work executor's private plugin copy."""
+    path, match = single('executor', EXECUTOR, sources, 'executorPluginRoot:')
+    fs = match['fs']
+    destination = match['destination']
+    # Node fs.cp preserves immutable package modes. Repair an old copy before
+    # overwrite, then repair the new copy before the app rewrites .mcp.json.
+    # lstat avoids chmod through a symlink into a package or unrelated file.
+    source_root = match['entry'] + '.cwd'
+    return path, match, match['prefix'] + (
+        'await(async()=>{'
+        'async function walk(p,writable,allowMissing=!1){let s;'
+        f'try{{s=await {fs}.lstat(p)}}catch(err){{if(allowMissing&&err.code===`ENOENT`)return;throw err}}'
+        'if(s.isSymbolicLink()||(!s.isDirectory()&&!s.isFile()))'
+        'throw Error(`Unsafe executor plugin entry`);'
+        f'if(writable)await {fs}.chmod(p,s.mode|128);'
+        f'if(s.isDirectory())for(let name of await {fs}.readdir(p))await walk(p+`/`+name,writable)'
+        '}'
+        # Reject symlinked ancestors too; lstat(root) alone cannot detect them.
+        f'for(let p={destination}.slice(0,{destination}.lastIndexOf(`/`));p;p=p.slice(0,p.lastIndexOf(`/`)))'
+        f'{{let s;try{{s=await {fs}.lstat(p)}}catch(err){{if(err.code===`ENOENT`)continue;throw err}}'
+        'if(!s.isDirectory()||s.isSymbolicLink())throw Error(`Unsafe executor plugin parent`)}'
+        f'await walk({source_root},!1);'
+        f'await walk({destination},!1,!0);await walk({destination},!0,!0);'
+        f'await {fs}.cp({source_root},{destination},{{recursive:!0,verbatimSymlinks:!0}});'
+        f'await walk({destination},!0)'
+        '})()'
+    )
+
+
+PATCHES = {'git-watcher': git_watcher, 'plugin-copy': plugin_copy, 'executor': executor}
+CACHE_SUFFIX = '.owl-cjs-cache'
+CACHE_MANIFEST = '.owl-cjs-cache.json'
+
+
+def drop_code_caches(app, changed):
+    """Remove precompiled code for patched bundles so the patched source runs.
+
+    Upstream ships a V8 code cache beside each bundle and lists it in a
+    manifest. A cache compiled from the unpatched source must not be offered
+    for the patched file.
+    """
+    manifest_path = app / CACHE_MANIFEST
+    manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else None
+    for path in changed:
+        cache = path.with_name(path.name + CACHE_SUFFIX)
+        cache.unlink(missing_ok=True)
+        if manifest is not None:
+            manifest.pop(path.relative_to(app).as_posix(), None)
+    if manifest is not None:
+        manifest_path.write_text(json.dumps(manifest))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--app', type=pathlib.Path,
+                        help='extracted app.asar root; patches .vite/build/*.js')
+    parser.add_argument('--patch', action='append', choices=sorted(PATCHES),
+                        help='apply only this patch (repeatable); default: all')
+    parser.add_argument('bundles', nargs='*', type=pathlib.Path)
+    args = parser.parse_args()
+    if bool(args.app) == bool(args.bundles):
+        parser.error('Give either --app or explicit bundle paths')
+    paths = sorted((args.app / '.vite/build').glob('*.js')) if args.app else args.bundles
+    sources = {path: path.read_text() for path in paths}
+    edits, failures = {}, []
+    for name in args.patch or PATCHES:
+        try:
+            path, match, replacement = PATCHES[name](sources)
+            edits.setdefault(path, []).append((match.start(), match.end(), replacement))
+        except PatchError as error:
+            failures.append(str(error))
+    if failures:
+        # Report every stale pattern in one run, and write nothing.
+        raise SystemExit('\n\n'.join(failures))
+    for path, spans in edits.items():
+        source = sources[path]
+        spans.sort()
+        if any(first[1] > second[0] for first, second in zip(spans, spans[1:])):
+            raise SystemExit(f'Overlapping patches in {path.name}')
+        for start, end, replacement in reversed(spans):
+            source = source[:start] + replacement + source[end:]
+        path.write_text(source)
+        print(f'Patched {path.name}: {len(spans)} site(s)', file=sys.stderr)
+    if args.app:
+        drop_code_caches(args.app, edits)
+
+
+if __name__ == '__main__':
+    main()

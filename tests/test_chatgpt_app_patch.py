@@ -1,4 +1,5 @@
-"""Exercise the actual executor-copy patch against read-only package-like trees."""
+"""Exercise the ChatGPT bundle patches against package-like trees and release variants."""
+import json
 import pathlib
 import subprocess
 import sys
@@ -13,10 +14,101 @@ FIXTURE = ('const j={default:fs};async function ese({executorPluginRoot:e,resour
            'await j.default.writeFile(e+`/.mcp.json`,`updated`),n)}')
 
 
+def run_patch(*args):
+    return subprocess.run([sys.executable, str(ROOT/'scripts/patch-chatgpt-app'), *args],
+                          text=True, capture_output=True)
+
+
+def watcher_body(quote):
+    return ('if(this.disposed)return;if(this.logger.info(' + quote + 'Starting git repo watcher'
+            + quote + '),this.n>0)return;this.started=!0}')
+
+
+PLUGIN_COPY = ('await async function(e,t){if("darwin"===tq().platform)return void await d(e,t);'
+               'if("win32"!==tq().platform)return void await tC().cp(e,t,{recursive:!0,verbatimSymlinks:!0});'
+               'await w(e,t)}(a,b)')
+
+
+class ReleaseVariantTest(unittest.TestCase):
+    def patched(self, source, patch):
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = pathlib.Path(tmp)/'worker.js'
+            bundle.write_text(source)
+            result = run_patch('--patch', patch, str(bundle))
+            return result, bundle.read_text()
+
+    def test_git_watcher_survives_quote_and_parameter_changes(self):
+        # Each spelling shipped in a release; two of them broke the old exact match.
+        for params, quote in [('', '`'), ('', '"'), ('e=!0', '"'), ('e=!0,t', "'")]:
+            with self.subTest(params=params, quote=quote):
+                head = f'async start({params}){{'
+                source = 'class W{async stop(){}' + head + watcher_body(quote) + '}'
+                result, output = self.patched(source, 'git-watcher')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(output, source.replace(head, head + 'return;'))
+
+    def test_git_watcher_does_not_patch_an_unrelated_start_method(self):
+        source = ('class A{async start(){this.go()}}class W{async begin(){'
+                  + watcher_body('"') + '}')
+        result, output = self.patched(source, 'git-watcher')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(output, source)
+        # The failure shows the upstream code that must now be matched.
+        self.assertIn('async begin(){', result.stderr)
+
+    def test_plugin_copy_survives_minifier_aliases(self):
+        variants = [PLUGIN_COPY,
+                    PLUGIN_COPY.replace('"win32"!==tq().platform', 'process.platform!==`win32`'),
+                    PLUGIN_COPY.replace('tC().cp', 'k.default.cp')]
+        for source in variants:
+            with self.subTest(source=source):
+                result, output = self.patched(source, 'plugin-copy')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('.chmod(p,s.mode|128)', output)
+                self.assertIn('})(t);return}', output)
+                check = subprocess.run(['node', '-e', 'new (Object.getPrototypeOf(async function(){}).constructor)("a","b","d","w","tq","tC","k",'
+                                        '"return "+process.argv[1])', output],
+                                       text=True, capture_output=True)
+                self.assertEqual(check.returncode, 0, check.stderr)
+
+    def test_all_patches_drop_stale_code_caches_only_for_patched_bundles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = pathlib.Path(tmp)
+            build = app/'.vite/build'
+            build.mkdir(parents=True)
+            (build/'worker.js').write_text('class W{async start(e=!0){' + watcher_body('"') + '}')
+            (build/'main-1.js').write_text(PLUGIN_COPY + ';' + FIXTURE)
+            (build/'other.js').write_text('1')
+            names = ['worker.js', 'main-1.js', 'other.js']
+            for name in names:
+                (build/(name + '.owl-cjs-cache')).write_bytes(b'cache')
+            (app/'.owl-cjs-cache.json').write_text(
+                json.dumps({'.vite/build/' + name: 'digest' for name in names}))
+            result = run_patch('--app', str(app))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(sorted(p.name for p in build.glob('*.owl-cjs-cache')),
+                             ['other.js.owl-cjs-cache'])
+            self.assertEqual(json.loads((app/'.owl-cjs-cache.json').read_text()),
+                             {'.vite/build/other.js': 'digest'})
+
+    def test_one_stale_pattern_fails_everything_and_reports_each(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = pathlib.Path(tmp)
+            build = app/'.vite/build'
+            build.mkdir(parents=True)
+            worker = 'class W{async start(e=!0){' + watcher_body('"') + '}'
+            (build/'worker.js').write_text(worker)
+            (build/'main-1.js').write_text('unrelated')
+            result = run_patch('--app', str(app))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('plugin-copy: expected exactly one match, found 0', result.stderr)
+            self.assertIn('executor: expected exactly one match, found 0', result.stderr)
+            self.assertEqual((build/'worker.js').read_text(), worker)
+
+
 class ExecutorPatchTest(unittest.TestCase):
     def patch(self, bundle):
-        return subprocess.run([sys.executable, str(ROOT/'scripts/patch-chatgpt-executor'),
-                               str(bundle)], text=True, capture_output=True)
+        return run_patch('--patch', 'executor', str(bundle))
 
     def test_copy_and_refresh_readonly_private_tree(self):
         self.exercise_copy(FIXTURE)

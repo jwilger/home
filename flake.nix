@@ -78,6 +78,17 @@
           runHook postInstall
         '';
       };
+      # Desktop apps are defined inside their Home Manager modules; expose the
+      # exact package a host installs so updaters build what machines will run.
+      homePackage =
+        pname:
+        let
+          matches = builtins.filter (
+            package: (package.pname or null) == pname
+          ) self.homeConfigurations."jwilger@gregor".config.home.packages;
+        in
+        assert builtins.length matches == 1;
+        builtins.head matches;
       mkHome =
         hostProfile:
         home-manager.lib.homeManagerConfiguration {
@@ -118,6 +129,9 @@
       packages.${system} = {
         hyprland-pointer-adapter = hyprlandPointerAdapter;
         codex = self.homeConfigurations."jwilger@gregor".config.programs.codex.package;
+        claude-code = self.homeConfigurations."jwilger@gregor".config.jwilger.claudeCode.package;
+        chatgpt = homePackage "chatgpt";
+        claude-desktop = homePackage "claude-desktop";
       };
 
       checks.${system} = {
@@ -232,9 +246,19 @@
           pkgs.runCommand "check-chatgpt-executor" { nativeBuildInputs = [ pkgs.nodejs_22 ]; }
             ''
               export PYTHONDONTWRITEBYTECODE=1
-              ${pkgs.python3}/bin/python3 -m unittest discover -s ${./.}/tests -p 'test_chatgpt_executor_patch.py'
+              ${pkgs.python3}/bin/python3 -m unittest discover -s ${./.}/tests -p 'test_chatgpt_app_patch.py'
               touch "$out"
             '';
+        pin-updaters = pkgs.runCommand "check-pin-updaters" { } ''
+          export PYTHONDONTWRITEBYTECODE=1
+          ${pkgs.python3}/bin/python3 -m unittest discover -s ${./.}/tests -p 'test_pin_updaters.py'
+          touch "$out"
+        '';
+        home-auto-apply = pkgs.runCommand "check-home-auto-apply" { nativeBuildInputs = [ pkgs.git ]; } ''
+          export PYTHONDONTWRITEBYTECODE=1
+          ${pkgs.python3}/bin/python3 -m unittest discover -s ${./.}/tests -p 'test_home_auto_apply.py'
+          touch "$out"
+        '';
         codex-configuration =
           let
             python = pkgs.python312.withPackages (p: [

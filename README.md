@@ -201,10 +201,8 @@ available. Claude and shared server settings retain their existing behavior.
 The `Update Codex CLI` Action runs nightly at 09:23 UTC or by manual dispatch.
 It validates the latest stable official release, its bundle metadata and upstream
 checksum, then updates the version/hash together and builds the package before
-committing to the default branch. Unchanged releases produce no commit. It shares
-write concurrency with the ChatGPT updater. The workflow becomes active after
-publication; apply updated pins with the usual Home Manager rebuild. Local updates
-can be prepared with `python3 scripts/update-codex`; review the diff before commit.
+committing to the default branch. Unchanged releases produce no commit. See
+[Agent application updates](#agent-application-updates) for the shared workflow.
 The former first-login installer and weekly updater are retired.
 
 Code mode uses Codex's upstream defaults. Activation removes the former
@@ -237,20 +235,50 @@ The proxy must remain running while Codex uses it. Inspect its journal with
 `http://127.0.0.1:8787/__bili/`. Tool availability alone does not prove traffic
 is compressed; verify the proxy's session activity and compression state.
 
-## ChatGPT desktop updates
+## Agent application updates
 
-The `Update ChatGPT desktop` GitHub Action runs nightly at 09:23 UTC and can
-also be started with **Run workflow**. It downloads OpenAI's latest amd64 deb,
-updates the version and SHA-256 hash together, builds the package, and commits
-the change to the default branch only after the build succeeds. Unchanged
-downloads produce no commit. The repository must allow Actions to write to
-the default branch; branch protection is not bypassed.
+Four scheduled GitHub Actions keep the agent applications current. Each runs
+nightly (09:23-09:38 UTC) or from **Run workflow**, and all share one reusable
+workflow, `.github/workflows/update-pin.yml`:
 
-For a local update, run `python3 scripts/update-chatgpt` with Python 3.11+,
-`curl`, and `dpkg-deb` available. Review the resulting diff before committing.
-Apply the updated configuration with your usual Home Manager rebuild.
-The upstream URL is mutable, so an uncached build of an older pin can fail
-its hash check after OpenAI replaces the download.
+| Workflow | Source of truth | Local command |
+| --- | --- | --- |
+| Update Codex CLI | GitHub release and its checksum file | `python3 scripts/update-codex` |
+| Update ChatGPT desktop | OpenAI's APT index | `python3 scripts/update-apt-pin chatgpt` |
+| Update Claude Code | `latest` channel and release manifest | `python3 scripts/update-claude-code` |
+| Update Claude Desktop | Anthropic's APT index | `python3 scripts/update-apt-pin claude-desktop` |
+
+An updater rewrites the version and hash together, builds the exact package the
+machines install (`nix build .#codex`, `.#chatgpt`, `.#claude-code`,
+`.#claude-desktop`), and commits only after that build succeeds. A release that
+no longer builds fails the run and commits nothing, so the default branch keeps
+the last release that built. Every pin names an immutable versioned download,
+so older commits stay buildable. Updaters never downgrade.
+
+ChatGPT's bundled JavaScript is patched by `scripts/patch-chatgpt-app`. When
+upstream changes the code a patch targets, the build fails and prints the
+upstream source around the anchor; adjust the pattern there and add the new
+shape to `tests/test_chatgpt_app_patch.py`. The history of these failures is in
+[the root-cause analysis](docs/agent-update-failures.md).
+
+Claude Code is a Nix package like the others. Its built-in updater is disabled,
+and activation removes the launcher left in `~/.local/bin` by the retired
+claude.ai installer.
+
+## Automatic application on each machine
+
+The `home-auto-apply` user timer runs three minutes after login and daily. It
+fetches the default branch over HTTPS, builds this machine's configuration at
+that commit, activates it, and then fast-forwards `~/src/home`. It does nothing,
+and logs why, when the checkout is missing, on another branch, has uncommitted
+or untracked files, or has commits that are not on the default branch. A failed
+build leaves the machine and the checkout unchanged and fails the unit.
+
+```sh
+systemctl --user list-timers home-auto-apply
+journalctl --user -u home-auto-apply
+systemctl --user start home-auto-apply   # check now
+```
 
 ## Hyprland computer-control feasibility
 

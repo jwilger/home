@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Apply this machine's Home Manager configuration when the repository's
+# default branch has moved, without ever touching local work.
+#
+# The checkout is only ever fast-forwarded, and only after the new
+# configuration has been built and activated. Every reason for doing nothing
+# is logged so `journalctl --user -u home-auto-apply` explains itself.
+set -euo pipefail
+
+checkout=${HOME_AUTO_APPLY_CHECKOUT:?}
+remote=${HOME_AUTO_APPLY_REMOTE:?}
+branch=${HOME_AUTO_APPLY_BRANCH:-main}
+configuration=${HOME_AUTO_APPLY_CONFIGURATION:?}
+current_link=${HOME_AUTO_APPLY_CURRENT:-$HOME/.local/state/home-manager/gcroots/current-home}
+
+skip() {
+  echo "Not applying: $*"
+  exit 0
+}
+
+if ! git -C "$checkout" rev-parse --git-dir >/dev/null 2>&1; then
+  skip "$checkout is not a git checkout"
+fi
+cd "$checkout"
+
+if [[ "$(git symbolic-ref --quiet --short HEAD || true)" != "$branch" ]]; then
+  skip "the checkout is not on $branch"
+fi
+if [[ -n "$(git status --porcelain)" ]]; then
+  skip "the checkout has uncommitted or untracked changes"
+fi
+
+# Fetch over the public URL so no SSH agent or credential is needed. Only the
+# remote-tracking ref moves here.
+git fetch --quiet "$remote" "+refs/heads/$branch:refs/remotes/origin/$branch"
+target=$(git rev-parse "refs/remotes/origin/$branch")
+head=$(git rev-parse HEAD)
+
+if [[ "$head" != "$target" ]] && ! git merge-base --is-ancestor "$head" "$target"; then
+  if git merge-base --is-ancestor "$target" "$head"; then
+    skip "the checkout has commits that are not on origin/$branch yet"
+  fi
+  skip "the checkout has diverged from origin/$branch"
+fi
+
+echo "Building $configuration at $target"
+if ! generation=$(nix build --no-link --print-out-paths \
+  "git+file://$checkout?rev=$target#homeConfigurations.\"$configuration\".activationPackage"); then
+  echo "Build of $target failed; this machine is unchanged." >&2
+  exit 1
+fi
+
+if [[ "$(readlink -f "$current_link" || true)" == "$generation" ]]; then
+  echo "Generation for $target is already active"
+else
+  echo "Activating $generation"
+  "$generation/activate"
+fi
+
+if [[ "$head" != "$target" ]]; then
+  # Refuses, rather than overwrites, if the checkout changed during the build.
+  git merge --quiet --ff-only "$target"
+  echo "Checkout fast-forwarded to $target"
+fi

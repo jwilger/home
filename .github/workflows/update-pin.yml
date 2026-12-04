@@ -1,0 +1,84 @@
+name: Update a pinned package
+
+on:
+  workflow_call:
+    inputs:
+      label:
+        description: Name used in the commit message
+        required: true
+        type: string
+      update:
+        description: Command that rewrites the pin for a new release
+        required: true
+        type: string
+      module:
+        description: File holding the version and hash
+        required: true
+        type: string
+      package:
+        description: Flake package to build before committing
+        required: true
+        type: string
+      verify:
+        description: Optional command; $package is the built store path
+        required: false
+        type: string
+        default: ''
+
+# All updaters push to the default branch; run them one at a time.
+concurrency:
+  group: update-agent-packages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ github.token }}
+      - name: Test the updaters
+        run: python3 -m unittest discover -s tests -p 'test_*updater*.py'
+      - name: Update version and hash
+        id: update
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MODULE: ${{ inputs.module }}
+          UPDATE: ${{ inputs.update }}
+        run: |
+          bash -euo pipefail -c "$UPDATE"
+          if ! git diff --quiet -- "$MODULE"; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      # A release that no longer builds fails here, before anything is
+      # committed; the default branch keeps the last release that built.
+      - name: Build and verify the updated package
+        if: steps.update.outputs.changed == 'true'
+        env:
+          PACKAGE: ${{ inputs.package }}
+          VERIFY: ${{ inputs.verify }}
+        run: |
+          package=$(nix build ".#$PACKAGE" --no-link --print-out-paths \
+            --print-build-logs)
+          export package
+          bash -euo pipefail -c "$VERIFY"
+      - name: Commit and push update
+        if: steps.update.outputs.changed == 'true'
+        env:
+          BOT: 41898282+github-actions[bot]
+          LABEL: ${{ inputs.label }}
+          MODULE: ${{ inputs.module }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email "$BOT@users.noreply.github.com"
+          git add -- "$MODULE"
+          git commit -m "chore: update $LABEL"
+          # Someone may have pushed while the package was building.
+          git pull --rebase
+          git push

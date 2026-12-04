@@ -4,6 +4,7 @@
   ...
 }:
 let
+  package = import ./package.nix { inherit pkgs; };
   statusLine = pkgs.writeShellApplication {
     name = "claude-statusline";
     runtimeInputs = [
@@ -44,6 +45,11 @@ let
 in
 {
   options.jwilger.claudeCode = {
+    package = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      description = "Pinned Claude Code CLI.";
+    };
     statusLine = lib.mkOption {
       type = lib.types.package;
       readOnly = true;
@@ -56,7 +62,17 @@ in
     };
   };
   config = {
-    jwilger.claudeCode = { inherit statusLine applySettings; };
+    jwilger.claudeCode = { inherit package statusLine applySettings; };
+    home.packages = [ package ];
+    # The retired claude.ai installer left a self-updating launcher that
+    # precedes the profile on PATH. Remove only that launcher, and only when it
+    # is the installer's own symlink; its downloaded versions are left alone.
+    home.activation.retireClaudeCodeInstaller = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      legacyClaude="$HOME/.local/bin/claude"
+      if [[ -L "$legacyClaude" && "$(readlink -- "$legacyClaude")" == "$HOME/.local/share/claude/versions/"* ]]; then
+        run rm -f -- "$legacyClaude"
+      fi
+    '';
     home.activation.claudeCodeSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       run ${lib.getExe applySettings}
     '';

@@ -33,6 +33,7 @@ in
   imports = [
     ./abduco.nix
     ./ai-bot
+    ./auto-apply.nix
     ./aws.nix
     ./bat.nix
     ./btop.nix
@@ -40,7 +41,6 @@ in
     ./codex
     ./codex-session-retention.nix
     ./development-storage.nix
-    ./developer-cli-installers.nix
     ./environment.nix
     ./git.nix
     ./helix
