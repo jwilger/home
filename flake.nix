@@ -134,6 +134,15 @@
       };
 
       checks.${system} = {
+        claude-desktop-gpu-off =
+          pkgs.runCommand "check-claude-desktop-gpu-off"
+            {
+              launcher = "${self.packages.${system}.claude-desktop}/bin/claude-desktop";
+            }
+            ''
+              grep -q -- '--disable-gpu' "$launcher"
+              touch "$out"
+            '';
         t14-audio =
           let
             files = host: self.homeConfigurations."jwilger@${host}".config.xdg.configFile;
