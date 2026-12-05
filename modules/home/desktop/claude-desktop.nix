@@ -65,6 +65,10 @@ let
       runHook postUnpack
     '';
 
+    # GPU acceleration is off on purpose. On jwilger-t14 (amdgpu, kernel 7.3)
+    # the kernel logged three GPU page faults for this app on 2026-12-04; two
+    # were followed by a failed GPU reset that took the display down. See
+    # docs/incidents/2026-12-04-jwilger-t14-lockup.md in 10krco/nixos-config.
     installPhase = ''
       runHook preInstall
 
@@ -74,6 +78,7 @@ let
 
       makeWrapper "$out/lib/claude-desktop/claude-desktop" "$out/bin/claude-desktop" \
         --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath runtimeDependencies}" \
+        --add-flags "--disable-gpu" \
         --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations}}"
 
       substituteInPlace "$out/share/applications/com.anthropic.Claude.desktop" \
