@@ -69,6 +69,7 @@ let
     # the kernel logged three GPU page faults for this app on 2026-12-04; two
     # were followed by a failed GPU reset that took the display down. See
     # docs/incidents/2026-12-04-jwilger-t14-lockup.md in 10krco/nixos-config.
+    # AGENTS.md schedules a review of this for 2027-01-05.
     installPhase = ''
       runHook preInstall
 
