@@ -16,8 +16,8 @@ let
     builtins.toJSON {
       restore_shared_defaults = true;
       settings = {
-        model = "gpt-6.1-sol";
-        model_reasoning_effort = "low";
+        model = "gpt-6.2-sol";
+        model_reasoning_effort = "high";
         plan_mode_reasoning_effort = "high";
         service_tier = "default";
         approvals_reviewer = "auto_review";
