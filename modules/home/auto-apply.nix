@@ -54,7 +54,8 @@ in
       Timer = {
         # The user manager starts at login.
         OnStartupSec = "3min";
-        OnCalendar = "daily";
+        # The four nightly CI updaters are scheduled by 09:38 UTC.
+        OnCalendar = "*-*-* 12:00:00 UTC";
         Persistent = true;
         RandomizedDelaySec = "30min";
       };

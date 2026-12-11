@@ -265,12 +265,15 @@ claude.ai installer.
 
 ## Automatic application on each machine
 
-The `home-auto-apply` user timer runs three minutes after login and daily. It
-fetches the default branch over HTTPS, builds this machine's configuration at
-that commit, activates it, and then fast-forwards `~/src/home`. It does nothing,
-and logs why, when the checkout is missing, on another branch, has uncommitted
-or untracked files, or has commits that are not on the default branch. A failed
-build leaves the machine and the checkout unchanged and fails the unit.
+The `home-auto-apply` user timer runs daily at 12:00 UTC (04:00 PST or 05:00 PDT),
+after the scheduled CI updates, and three minutes after the user manager
+starts. Systemd can delay either trigger by up to 30 minutes and catches up
+after a missed daily run. The service fetches the default branch over HTTPS,
+builds this machine's configuration at that commit, activates it, and then
+fast-forwards `~/src/home`. It does nothing, and logs why, when the checkout is
+missing, on another branch, has uncommitted or untracked files, or has commits
+that are not on the default branch. A failed build leaves the machine and the
+checkout unchanged and fails the unit.
 
 ```sh
 systemctl --user list-timers home-auto-apply
