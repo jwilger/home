@@ -74,6 +74,30 @@ let
       }
     }
   '';
+  slackProxyConfig = pkgs.writeText "ironclaw-slack.Caddyfile" ''
+    {
+      admin off
+      persist_config off
+    }
+
+    http:// {
+      bind unix/{$RUNTIME_DIRECTORY}/events.sock
+      @events {
+        method POST
+        expression `{http.request.orig_uri} == "/webhooks/extensions/slack/events"`
+      }
+      handle @events {
+        reverse_proxy ${webHost}:${toString webPort} {
+          header_up -Tailscale-*
+          header_up -Authorization
+          header_up -Cookie
+        }
+      }
+      handle {
+        respond 404
+      }
+    }
+  '';
   prepare = pkgs.writeShellApplication {
     name = "prepare-ironclaw";
     runtimeInputs = [ pkgs.coreutils ];
@@ -100,6 +124,23 @@ in
         Type = "exec";
         ExecStart = "${lib.getExe pkgs.caddy} run --config ${tailscaleProxyConfig} --adapter caddyfile";
         RuntimeDirectory = "ironclaw-tailscale";
+        RuntimeDirectoryMode = "0700";
+        Restart = "on-failure";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+
+    # Keep public ingress on a separate listener from the account-restricted UI.
+    systemd.user.services.ironclaw-slack = {
+      Unit = {
+        Description = "Slack events proxy for IronClaw";
+        After = [ "ironclaw-reborn.service" ];
+        Wants = [ "ironclaw-reborn.service" ];
+      };
+      Service = {
+        Type = "notify";
+        ExecStart = "${lib.getExe pkgs.caddy} run --config ${slackProxyConfig} --adapter caddyfile";
+        RuntimeDirectory = "ironclaw-slack";
         RuntimeDirectoryMode = "0700";
         Restart = "on-failure";
       };
