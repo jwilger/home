@@ -22,8 +22,37 @@ let
     '';
     meta.mainProgram = "ironclaw";
   };
-  # The Mac's Ollama accepts its Tailscale IP as the HTTP host.
-  ollamaBaseUrl = "http://100.98.58.77:11434";
+  python = pkgs.python3.withPackages (ps: [ ps.tomlkit ]);
+  migrate = pkgs.writeText "ironclaw-splash.py" ''
+    import os
+    from pathlib import Path
+    import tempfile
+    import tomlkit
+
+    path = Path.home() / ".ironclaw/reborn/config.toml"
+    doc = tomlkit.parse(path.read_text()) if path.exists() else tomlkit.document()
+    if "webui" not in doc:
+        doc["webui"] = {"listen_host": "${webHost}", "listen_port": ${toString webPort}}
+    llm = doc.setdefault("llm", tomlkit.table())
+    llm["default"] = {
+        "provider_id": "openai_compatible",
+        "model": "qwen4-unbound",
+        "base_url": "https://jwilger-mbp-m4.pintail-armadillo.ts.net/v1",
+        "api_key_env": "SPLASH_API_KEY",
+    }
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as out:
+        out.write(tomlkit.dumps(doc))
+    os.replace(out.name, path)
+  '';
+  serve = pkgs.writeShellApplication {
+    name = "serve-ironclaw";
+    text = ''
+      SPLASH_API_KEY=$(< /run/secrets/splash-token)
+      test -n "$SPLASH_API_KEY"
+      export SPLASH_API_KEY
+      exec ${lib.getExe ironclaw} serve --host ${webHost} --port ${toString webPort}
+    '';
+  };
   webHost = "127.0.0.1";
   webPort = 3117;
   tailscaleProxyConfig = pkgs.writeText "ironclaw-tailscale.Caddyfile" ''
@@ -45,25 +74,12 @@ let
       }
     }
   '';
-  initialConfig = (pkgs.formats.toml { }).generate "ironclaw-config.toml" {
-    webui = {
-      listen_host = webHost;
-      listen_port = webPort;
-    };
-    llm.default = {
-      provider_id = "ollama";
-      base_url = ollamaBaseUrl;
-      model = "qwen3.5:9b";
-    };
-  };
   prepare = pkgs.writeShellApplication {
     name = "prepare-ironclaw";
     runtimeInputs = [ pkgs.coreutils ];
     text = ''
       install -d -m 0700 "$HOME/.ironclaw/reborn"
-      if [[ ! -e "$HOME/.ironclaw/reborn/config.toml" ]]; then
-        install -m 0600 ${initialConfig} "$HOME/.ironclaw/reborn/config.toml"
-      fi
+      ${python}/bin/python ${migrate}
       if [[ ! -e "$HOME/.ironclaw/reborn/webui-token" ]]; then
         ${lib.getExe ironclaw} config set webui.token --rotate >/dev/null
       fi
@@ -95,10 +111,11 @@ in
       Service = {
         Type = "exec";
         ExecStartPre = lib.getExe prepare;
-        ExecStart = "${lib.getExe ironclaw} serve --host ${webHost} --port ${toString webPort}";
+        ExecStart = lib.getExe serve;
         Environment = [
           "IRONCLAW_DISABLE_OS_KEYCHAIN=1"
           "IRONCLAW_REBORN_HOME=%h/.ironclaw/reborn"
+          # Standalone includes workspace and shell tools with approval gates.
           "IRONCLAW_REBORN_PROFILE=local-dev"
           "IRONCLAW_REBORN_WORKSPACE_ROOT=%S/ironclaw-workspace"
           # Cold local runs must process the agent's full tool prompt before streaming.

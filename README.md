@@ -307,8 +307,8 @@ Home Manager switch, run `systemctl --user start voxtype.service`.
 Home Manager configures a local Hindsight daemon and installs its Codex hooks,
 MCP server, and agent skill.
 
-- LLM operations: `qwen3-coder:30b` on the MacBook Pro M4's Ollama server at
-  `http://100.98.58.77:11434` over Tailscale.
+- LLM operations: `qwen4-unbound` on the MacBook Pro M4's Splash server at
+  `https://jwilger-mbp-m4.pintail-armadillo.ts.net/v1` over Tailscale.
 - Embeddings: `qwen3-embedding:0.6b`, 1,024 dimensions, on a dedicated local CPU
   runner (`hindsight-embeddings.service`, `http://127.0.0.1:11435/v1`). The
   provider name `openai` describes the API protocol; requests do not go to OpenAI.
@@ -316,8 +316,7 @@ MCP server, and agent skill.
 
 There is no hosted fallback and no OpenAI credential is needed. Knowledge-page
 search no longer depends on the Mac; LLM operations still do. The legacy
-`~/.hindsight/openai.env` filename contains only local inference/database
-settings. See [the runbook](docs/hindsight-local-models.md) for rollout and the
+`~/.hindsight/openai.env` filename loads the SOPS bearer at daemon startup. See [the runbook](docs/hindsight-local-models.md) for rollout and the
 migration procedure before switching an existing database to a different model.
 Hindsight uses a Home Manager-managed PostgreSQL 18 instance with pgvector in
 `~/.local/share/hindsight/postgres`, accessible only through a private Unix

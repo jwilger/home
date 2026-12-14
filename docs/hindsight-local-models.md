@@ -3,20 +3,21 @@
 ## Runtime
 
 Home Manager owns the daemon, PostgreSQL and embedding runner on the Linux host.
-The Mac's Ollama at `100.98.58.77:11434` serves `qwen3-coder:30b` for extraction,
+The Mac's Splash at `https://jwilger-mbp-m4.pintail-armadillo.ts.net/v1` serves `qwen4-unbound` for extraction,
 reflection, consolidation and page refresh. It is reachable over the trusted
-Tailscale network. Do not publish Ollama's unauthenticated API to the Internet.
+Tailscale network. The endpoint requires a SOPS-managed bearer token.
 
 The Linux CPU runner (`hindsight-embeddings.service`, `127.0.0.1:11435`) serves
 `qwen3-embedding:0.6b` for all embeddings. Hybrid page search needs a query
-embedding; serving it separately prevents it from queuing behind 30B generation.
+embedding; serving it separately prevents it from queuing behind generation.
 The manifest and weights are pinned to the same 1,024-dimensional Q8_0 model that
 produced the stored vectors. This routing change does not require re-embedding.
 There is no search fallback and no cloud inference fallback.
 
-The LLM context window is 32,768 tokens with one concurrent LLM call. Embedding
-batches are eight texts with one request in flight. `ollama` is a dummy API key,
-not a credential. `~/.hindsight/openai.env` is a legacy filename for the managed
+The LLM context window is 65,536 tokens with one concurrent LLM call. Embedding
+batches are eight texts with one request in flight. Only the local embedding
+runner uses the dummy key `ollama`. Both clients read the Splash bearer from
+`/run/secrets/splash-token` at startup. `~/.hindsight/openai.env` is a legacy filename for the managed
 inference and database settings.
 
 ## Activating a routing change
@@ -42,6 +43,20 @@ A healthy API alone does not prove inference works. Verify an actual synthetic
 retain and recall when changing model configuration. Check that per-operation and
 bank-specific routes do not override the local settings. Do not print keys,
 profile contents, private memory text or full process environments into logs.
+
+## Generation checks and recovery
+
+For a generation-only change leave the database and embedding service intact.
+Check all four operation overrides in the running API. Retain and consolidation
+use low reasoning effort. The LLM timeout is 600 seconds and the extraction
+completion budget is 16,384 tokens. Use a synthetic bank to test retain,
+recall, reflection and mental-model refresh. Repeat the page search above
+with the Mac offline. Check IronClaw on port 3117 during a retain.
+
+After token rotation restart Splash, the detached API and ironclaw-reborn.
+IronClaw rewrites its managed default model on service start. To recover from
+a failed update, restore a compatible server and Home Manager generation
+and repeat the restart procedure. Keep hosted providers disabled.
 
 ## Changing an existing embedding space
 
@@ -84,7 +99,7 @@ Do not copy these operations to another machine without first checking its
 installed Hindsight version and schema. This is an operational migration, not an
 automatic activation hook; another host's database must be handled separately.
 
-## Rollback
+## Embedding migration rollback
 
 Stop the new daemon and timers. Preserve the migrated database under another name,
 restore the original database's name (or restore the dump into an empty database),
