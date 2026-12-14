@@ -117,6 +117,8 @@ in
           "IRONCLAW_REBORN_HOME=%h/.ironclaw/reborn"
           # Standalone includes workspace and shell tools with approval gates.
           "IRONCLAW_REBORN_PROFILE=local-dev"
+          # Extension OAuth callbacks must return through the private HTTPS proxy.
+          "IRONCLAW_REBORN_WEBUI_BASE_URL=https://jwilger-t14.pintail-armadillo.ts.net:8443"
           "IRONCLAW_REBORN_WORKSPACE_ROOT=%S/ironclaw-workspace"
           # Cold local runs must process the agent's full tool prompt before streaming.
           "LLM_REQUEST_TIMEOUT_SECS=600"
