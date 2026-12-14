@@ -374,23 +374,34 @@
                       export "HINDSIGHT_API_''${operation}_LLM_''${field}=stale-profile-value"
                     done
                   done
-                  source "$homeFiles/.hindsight/openai.env"
+                  export HINDSIGHT_API_LLM_OLLAMA_NUM_CTX=32768
+                  sed "s|/run/secrets/splash-token|$PWD/test-token|g" "$homeFiles/.hindsight/openai.env" > test-env
+                  : > test-token
+                  if source test-env; then exit 1; fi
+                  echo test-only > test-token
+                  source test-env
+                  test -z "''${HINDSIGHT_API_LLM_OLLAMA_NUM_CTX+x}"
+                  test "$HINDSIGHT_API_LLM_API_KEY" = test-only
+                  test "$HINDSIGHT_API_LLM_MAX_CONCURRENT" = 1
+                  test "$HINDSIGHT_API_LLM_TIMEOUT" = 600
+                  test "$HINDSIGHT_API_RETAIN_LLM_REASONING_EFFORT" = low
+                  test "$HINDSIGHT_API_CONSOLIDATION_LLM_REASONING_EFFORT" = low
                   for operation in RETAIN REFLECT CONSOLIDATION MENTAL_MODEL_REFRESH; do
                     provider="HINDSIGHT_API_''${operation}_LLM_PROVIDER"
                     model="HINDSIGHT_API_''${operation}_LLM_MODEL"
                     base_url="HINDSIGHT_API_''${operation}_LLM_BASE_URL"
                     api_key="HINDSIGHT_API_''${operation}_LLM_API_KEY"
-                    test "''${!provider}" = ollama
-                    test "''${!model}" = qwen3-coder:30b
-                    test "''${!base_url}" = http://100.98.58.77:11434
-                    test "''${!api_key}" = ollama
+                    test "''${!provider}" = openai
+                    test "''${!model}" = qwen4-unbound
+                    test "''${!base_url}" = https://jwilger-mbp-m4.pintail-armadillo.ts.net/v1
+                    test "''${!api_key}" = test-only
                   done
-                  test "$HINDSIGHT_API_LLM_PROVIDER" = ollama
-                  test "$HINDSIGHT_API_LLM_MODEL" = qwen3-coder:30b
-                  test "$HINDSIGHT_API_LLM_BASE_URL" = http://100.98.58.77:11434
+                  test "$HINDSIGHT_API_LLM_PROVIDER" = openai
+                  test "$HINDSIGHT_API_LLM_MODEL" = qwen4-unbound
+                  test "$HINDSIGHT_API_LLM_BASE_URL" = https://jwilger-mbp-m4.pintail-armadillo.ts.net/v1
                   # Hindsight validates the coding-agent strategy chunk size against this limit.
                   test "$HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS" -gt 12000
-                  test "$HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS" -lt "$HINDSIGHT_API_LLM_OLLAMA_NUM_CTX"
+                  test "$HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS" = 16384
                   test "$HINDSIGHT_API_EMBEDDINGS_PROVIDER" = openai
                   test "$HINDSIGHT_API_EMBEDDINGS_OPENAI_BASE_URL" = http://127.0.0.1:11435/v1
                   test "$HINDSIGHT_API_EMBEDDINGS_OPENAI_MODEL" = qwen3-embedding:0.6b

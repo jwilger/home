@@ -94,11 +94,13 @@ let
       curl --noproxy '*' --fail --silent --show-error \
         --retry 10 --retry-connrefused --retry-max-time 45 --max-time 30 \
         http://${embeddingHost}/v1/embeddings -H 'Content-Type: application/json' \
-        -d '${builtins.toJSON {
-          model = embeddingModel;
-          input = "Hindsight embedding readiness probe";
-          dimensions = embeddingDimensions;
-        }}' \
+        -d '${
+          builtins.toJSON {
+            model = embeddingModel;
+            input = "Hindsight embedding readiness probe";
+            dimensions = embeddingDimensions;
+          }
+        }' \
         | jq -e '.data[0].embedding | length == ${toString embeddingDimensions}' >/dev/null
     '';
   };
@@ -265,7 +267,7 @@ let
       fi
 
       # No paid credentials or shell startup files are needed. The legacy
-      # filename now contains only local inference/database settings.
+      # filename points to a managed script that reads the runtime secret.
       set -a
       # shellcheck source=/dev/null
       source ${lib.escapeShellArg credentialEnv}
@@ -475,15 +477,19 @@ in
   # Keep the legacy filename so existing installations replace it in place.
   # "openai" below names the wire protocol, not a hosted provider.
   home.file.".hindsight/openai.env".text = ''
-    export HINDSIGHT_API_LLM_PROVIDER=ollama
-    export HINDSIGHT_API_LLM_MODEL=qwen3-coder:30b
-    export HINDSIGHT_API_LLM_BASE_URL=http://100.98.58.77:11434
-    export HINDSIGHT_API_LLM_API_KEY=ollama
-    export HINDSIGHT_API_LLM_OLLAMA_NUM_CTX=32768
+    unset HINDSIGHT_API_LLM_OLLAMA_NUM_CTX
+    HINDSIGHT_API_LLM_API_KEY=$(< /run/secrets/splash-token) || return 1
+    test -n "$HINDSIGHT_API_LLM_API_KEY" || return 1
+    export HINDSIGHT_API_LLM_API_KEY
+    export HINDSIGHT_API_LLM_PROVIDER=openai
+    export HINDSIGHT_API_LLM_MODEL=qwen4-unbound
+    export HINDSIGHT_API_LLM_BASE_URL=https://jwilger-mbp-m4.pintail-armadillo.ts.net/v1
+    export HINDSIGHT_API_RETAIN_LLM_REASONING_EFFORT=low
+    export HINDSIGHT_API_CONSOLIDATION_LLM_REASONING_EFFORT=low
     export HINDSIGHT_API_LLM_MAX_CONCURRENT=1
     export HINDSIGHT_API_LLM_TIMEOUT=600
     # The coding-agent retain strategies use 12,000-character chunks.
-    # Hindsight requires a higher completion limit. Leave half the context for input.
+    # Hindsight requires a higher completion limit. Reserve the remaining context for input.
     export HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS=16384
     export HINDSIGHT_API_EMBEDDINGS_PROVIDER=openai
     export HINDSIGHT_API_EMBEDDINGS_OPENAI_BASE_URL=http://${embeddingHost}/v1
@@ -497,10 +503,10 @@ in
     # Reset per-operation profile settings; every operation uses the same Mac.
     ${lib.concatMapStringsSep "\n"
       (operation: ''
-        export HINDSIGHT_API_${operation}_LLM_PROVIDER=ollama
-        export HINDSIGHT_API_${operation}_LLM_MODEL=qwen3-coder:30b
-        export HINDSIGHT_API_${operation}_LLM_BASE_URL=http://100.98.58.77:11434
-        export HINDSIGHT_API_${operation}_LLM_API_KEY=ollama
+        export HINDSIGHT_API_${operation}_LLM_PROVIDER=openai
+        export HINDSIGHT_API_${operation}_LLM_MODEL=qwen4-unbound
+        export HINDSIGHT_API_${operation}_LLM_BASE_URL=https://jwilger-mbp-m4.pintail-armadillo.ts.net/v1
+        export HINDSIGHT_API_${operation}_LLM_API_KEY="$HINDSIGHT_API_LLM_API_KEY"
       '')
       [
         "RETAIN"
