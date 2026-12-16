@@ -45,6 +45,7 @@ let
       nss
       pango
       systemd
+      tpm2-tss
       libx11
       libxscrnsaver
       libxcomposite
