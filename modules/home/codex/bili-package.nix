@@ -1,10 +1,10 @@
 { pkgs }:
 pkgs.stdenvNoCC.mkDerivation rec {
   pname = "billion-context";
-  version = "0.1.204";
+  version = "0.1.219";
   src = pkgs.fetchurl {
     url = "https://registry.npmjs.org/billion-context/-/billion-context-${version}.tgz";
-    hash = "sha256-ftwWrlzk5e5oEw5wajEqm/QW1fDY4f3RuhZV+UXDLXU=";
+    hash = "sha256-BITPvZ+/z483aoE7o7ZGuAXwkTXb4NCejnZ+tjsvMZY=";
   };
   nativeBuildInputs = [ pkgs.makeWrapper ];
   dontBuild = true;
