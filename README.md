@@ -77,40 +77,24 @@ Windows or macOS, as described in the Tiny4Linux README.
 
 ## Hyprland workspaces and layouts
 
-On the T14, **Super+1–9** selects a logical workspace in the bank belonging to
-the currently focused monitor. Clicking a Noctalia workspace pill likewise
-changes only that monitor's bank. Hyprland still needs unique physical
-workspaces: the StudioDisplay uses IDs 1–9 and eDP-1 uses 11–19, named
-`1-laptop` through `9-laptop`. Both bars display the logical 1–9 labels in
-numeric order. The StudioDisplay is matched by description, not its changing
-DP connector number.
-
-- **Super+Shift+1–9:** move the focused window to that logical workspace on its
-  current monitor and follow it
-- **Super+[ / Super+]:** move the focused window to the matching workspace on the
-  left/right monitor and follow it. **Super+Ctrl+Shift+H/L** and
-  **Super+Ctrl+Shift+Left/Right** are aliases. These replace the old bracket
-  `movewindowto` dispatcher, which is absent from the pinned Hyprland.
+- **Super+1–9** selects the numbered workspace across both displays.
+- **Super+Shift+1–9** moves the focused window to that workspace and follows
+  it. Use this to transfer a window to a workspace on the other display.
 - **Super+Ctrl+H/L or Left/Right:** focus the left/right monitor in every layout
-- **Super+H/J/K/L or arrows:** focus in that direction; in monocle, left/up selects
-  the previous window and right/down selects the next
-- **Super+Shift+H/J/K/L or arrows:** move windows; scrolling retains horizontal
-  column swaps when an adjacent column exists, with native movement at edges
+- **Super+H/J/K/L or arrows** move focus within the focused window’s monitor,
+  even with the pointer on another display. In Monocle, left/up selects the
+  previous window and right/down selects the next.
+- **Super+T** cycles the focused workspace through Scrolling → Dwindle →
+  Master → Monocle → Scrolling, just like clicking the Noctalia layout switcher.
+- **Super+Shift+H/J/K/L or arrows:** move windows within the current
+  monitor. Scrolling swaps adjacent columns horizontally.
 - **Super+C, Super+R, Super+Minus/Equal:** scrolling-only fit and column sizing;
   safely do nothing in other layouts or without a tiled window
-
-When only one display is connected, numbered shortcuts operate its own bank and
-monitor-transfer shortcuts safely do nothing. Hyprland preserves any windows
-migrated from an unplugged output; their workspaces remain available in the bar
-and return to their assigned display when it reconnects. Workspace events,
-reloads, startup, and hotplug do not automatically reconcile the two banks.
 
 Home Manager installs the pinned upstream **Hyprland Layout Switcher** plugin
 (`maddingo/hypr-layout-switcher`, version 0.1.1) and enables it in both Noctalia
 baselines. The top-left bar is workspaces → spacer → layout switcher → spacer →
-active window title. Click the switcher to cycle **dwindle → master → monocle →
-scrolling**. All four are built into the pinned Hyprland 0.55.4; T14's compositor
-is system-owned and must provide the same Lua APIs.
+active window title. The T14 uses the system Hyprland compositor.
 
 The upstream widget follows the globally focused workspace, even when clicked
 on the other monitor's bar. Layout changes apply to that physical workspace,
@@ -124,7 +108,7 @@ are forcibly deleted by this configuration.
 Run the focused, hardware-free regression check with
 `nix build .#checks.x86_64-linux.hyprland-desktop-controls`. It executes the real
 controller against a stateful compositor double, loads the actual generated Lua
-for both profiles, validates the pinned plugin plus Noctalia bar/settings, and
+for the T14 profile, validates the pinned plugin plus Noctalia bar/settings, and
 runs the actual pinned Hyprland's `--verify-config` parser without starting a session.
 Run `just check` for the complete configuration. After a normal activation and a
 fresh login, also verify both monitors, bar clicks, window transfers, docking,

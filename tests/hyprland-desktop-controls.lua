@@ -153,15 +153,6 @@ test("undocked laptop shortcuts never select the old monitor bank", function()
   eq(s.calls[1].args.workspace, "7")
 end)
 
-test("monitor transfer uses native movement and follows the window", function()
-  local s = fixture()
-  s:add_window(1)
-  s.control.move_to_monitor("l")
-  eq(s.calls[1].args.monitor, "l")
-  eq(s.calls[1].args.follow, true)
-  eq(next(s.events), nil); eq(#s.timers, 0)
-end)
-
 test("dwindle and master navigate and move natively without scrolling dispatch", function()
   for _, layout in ipairs({ "dwindle", "master" }) do
     for _, direction in ipairs({ "l", "r", "u", "d" }) do
@@ -181,12 +172,30 @@ test("monocle navigates its overlapping windows with cycle commands", function()
   end
 end)
 
-test("scrolling focuses columns and falls back to monitor navigation at an edge", function()
+test("scrolling focuses columns and stops at an edge", function()
   local s = fixture(true); local first = s:add_window(1, 0); local next_window = s:add_window(1, 1)
   s.window = first; s.next_window = next_window
   s.control.focus("r"); eq(#s.calls, 1); eq(s.calls[1].args, "focus r")
   s.next_window = nil
-  s.control.focus("r"); eq(#s.calls, 3); eq(s.calls[3].kind, "focus"); eq(s.calls[3].args.direction, "r")
+  s.control.focus("r"); eq(#s.calls, 2); eq(s.calls[2].args, "focus r")
+  eq(s.window, next_window)
+end)
+
+test("focus follows the window layout with the pointer on the laptop", function()
+  local s = fixture()
+  s:add_window(11)
+  s.workspaces[11].tiled_layout = "monocle"
+  s:add_window(1)
+  s.cursor = { x = 500, y = 500 }
+  s.active_monitor = s.laptop
+  s.control.focus("l")
+  eq(s.calls[1].args.monitor, s.studio.name)
+  eq(s.active_monitor, s.studio)
+  eq(s.calls[2].args, "focus l")
+  s.active_monitor = s.laptop
+  s.control.move("l")
+  eq(s.calls[3].args.monitor, s.studio.name)
+  eq(s.calls[4].args.direction, "l")
 end)
 
 test("scrolling swaps existing adjacent columns but uses native movement at edges", function()
@@ -206,8 +215,8 @@ end)
 
 test("floating and empty workspaces avoid tiled-only commands", function()
   local s = fixture(true)
-  s.control.focus("l"); eq(s.calls[1].kind, "focus")
-  s.calls = {}; s.control.move("l"); s.control.scrolling("fit active"); s.control.move_to_workspace(2); s.control.move_to_monitor("l")
+  s.control.focus("l"); eq(#s.calls, 0)
+  s.calls = {}; s.control.move("l"); s.control.scrolling("fit active"); s.control.move_to_workspace(2)
   eq(#s.calls, 0)
   s:add_window(1, nil, true)
   s.control.focus("l"); s.control.move("r"); s.control.scrolling("fit active")

@@ -159,8 +159,8 @@ in
           wrap_swapcol = false;
         };
 
-        # Native directional moves at a layout edge reach the other monitor.
-        binds.window_direction_monitor_fallback = true;
+        # Keep directional focus and moves local. Use numbered workspaces for transfers.
+        binds.window_direction_monitor_fallback = false;
         animations.enabled = true;
         cursor = {
           default_monitor = "desc:Apple Computer Inc StudioDisplay";
@@ -274,6 +274,7 @@ in
       bind = [
         (exec "SUPER + RETURN" "wezterm")
         (exec "SUPER + SPACE" "noctalia msg panel-toggle launcher")
+        (exec "SUPER + T" "noctalia msg plugin maddingo/hypr-layout-switcher:poller all cycle")
         (exec "SUPER + E" "nautilus")
         (exec "SUPER + SHIFT + E" "noctalia msg panel-toggle session")
         (exec "SUPER + ESCAPE" lockScreen)
@@ -301,10 +302,6 @@ in
         (bind "SUPER + CTRL + L" ''hl.dsp.focus({ monitor = "r" })'')
         (bind "SUPER + CTRL + LEFT" ''hl.dsp.focus({ monitor = "l" })'')
         (bind "SUPER + CTRL + RIGHT" ''hl.dsp.focus({ monitor = "r" })'')
-        (control "SUPER + CTRL + SHIFT + H" ''move_to_monitor("l")'')
-        (control "SUPER + CTRL + SHIFT + L" ''move_to_monitor("r")'')
-        (control "SUPER + CTRL + SHIFT + LEFT" ''move_to_monitor("l")'')
-        (control "SUPER + CTRL + SHIFT + RIGHT" ''move_to_monitor("r")'')
         (control "SUPER + R" ''scrolling("colresize +conf")'')
         (control "SUPER + MINUS" ''scrolling("colresize -0.1")'')
         (control "SUPER + EQUAL" ''scrolling("colresize +0.1")'')
@@ -337,8 +334,6 @@ in
                       hl.dispatch(hl.dsp.focus({ window = "floating" }))
                     end
                   end'')
-        (control "SUPER + BRACKETLEFT" ''move_to_monitor("l")'')
-        (control "SUPER + BRACKETRIGHT" ''move_to_monitor("r")'')
       ]
       ++ workspaceBinds;
     };

@@ -21,37 +21,41 @@ function M.move_to_workspace(number)
   }))
 end
 
-function M.move_to_monitor(direction)
-  local window = hl.get_active_window()
-  if not window then return end
-  dispatch(hl.dsp.window.move({ monitor = direction, follow = true }))
-end
-
 local function tiled_window()
   local window = hl.get_active_window()
   if not window or window.floating then return nil end
   return window
 end
 
+local function focus_window_monitor(window)
+  -- Layout messages target the active monitor, which can follow the pointer
+  -- even while keyboard focus stays on a window on the other display.
+  local monitor = hl.get_active_monitor()
+  if not monitor or monitor.name ~= window.monitor.name then
+    dispatch(hl.dsp.focus({ monitor = window.monitor.name }))
+  end
+end
+
 function M.focus(direction)
-  local window = tiled_window()
-  local layout = window and window.workspace.tiled_layout
+  local window = hl.get_active_window()
+  if not window then return end
+  focus_window_monitor(window)
+  local layout = not window.floating and window.workspace.tiled_layout
   if layout == "monocle" then
     dispatch(hl.dsp.layout((direction == "l" or direction == "u") and "cycleprev" or "cyclenext"))
   elseif layout == "scrolling" and (direction == "l" or direction == "r") then
     dispatch(hl.dsp.layout("focus " .. direction))
-    -- Scrolling stops at the edge; allow keyboard focus to reach the next monitor.
-    if hl.get_active_window() == window then dispatch(hl.dsp.focus({ direction = direction })) end
   else
     dispatch(hl.dsp.focus({ direction = direction }))
   end
 end
 
 function M.move(direction)
-  if not hl.get_active_window() then return end
-  local window = tiled_window()
-  local column = window and window.layout and window.layout.column
-  if window and window.workspace.tiled_layout == "scrolling" and column
+  local window = hl.get_active_window()
+  if not window then return end
+  focus_window_monitor(window)
+  local column = not window.floating and window.layout and window.layout.column
+  if column and window.workspace.tiled_layout == "scrolling"
       and (direction == "l" or direction == "r") then
     local adjacent = column.index + (direction == "l" and -1 or 1)
     for _, other in ipairs(hl.get_workspace_windows(window.workspace)) do
@@ -62,8 +66,6 @@ function M.move(direction)
       end
     end
   end
-  -- Also handles floating windows, empty workspaces, and the scrolling edge.
-  -- Native directional movement can cross to the other monitor's workspace.
   dispatch(hl.dsp.window.move({ direction = direction }))
 end
 

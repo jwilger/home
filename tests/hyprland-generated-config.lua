@@ -1,9 +1,9 @@
 local config_file, profile = assert(arg[1]), assert(arg[2])
 local binds, rules, controls, config = {}, {}, {}, {}
-local monitor_focus
+local monitor_focus, command
 local function noop() end
 local function action() return noop end
-local methods = { "workspace", "move_to_workspace", "move_to_monitor", "focus", "move", "scrolling" }
+local methods = { "workspace", "move_to_workspace", "focus", "move", "scrolling" }
 local controller = {}
 for _, method in ipairs(methods) do
   controller[method] = function(value) controls[#controls + 1] = { method, value } end
@@ -16,16 +16,22 @@ hl = {
     binds[keys] = callback
   end,
   workspace_rule = function(rule) rules[tonumber(rule.workspace)] = rule end,
-  config = function(value) config = value end,
+  config = function(value)
+    for key, section in pairs(value) do config[key] = section end
+  end,
   env = noop, layer_rule = noop, monitor = noop, window_rule = noop, on = noop,
   dsp = {
-    exec_cmd = action, focus = function(args) return function() monitor_focus = args.monitor end end,
+    exec_cmd = function(cmd) return function() command = cmd end end,
+    focus = function(args) return function() monitor_focus = args.monitor end end,
     window = { close = action, fullscreen = action, resize = action, float = action },
   },
 }
 dofile(config_file)
 assert(next(rules) == nil, "dynamic workspaces must not have fixed rules")
-assert(config.binds.window_direction_monitor_fallback)
+assert(config.binds.window_direction_monitor_fallback == false)
+assert(config.input.follow_mouse == 0)
+assert(binds["SUPER + T"])()
+assert(command == "noctalia msg plugin maddingo/hypr-layout-switcher:poller all cycle")
 local function check(keys, method, value)
   assert(binds[keys], "missing shortcut: " .. keys)()
   local last = controls[#controls]
@@ -41,12 +47,11 @@ for key, dir in pairs({ H = "l", J = "d", K = "u", L = "r", LEFT = "l", DOWN = "
   check("SUPER + SHIFT + " .. key, "move", dir)
 end
 for key, dir in pairs({ H = "l", L = "r", LEFT = "l", RIGHT = "r" }) do
-  check("SUPER + CTRL + SHIFT + " .. key, "move_to_monitor", dir)
+  assert(not binds["SUPER + CTRL + SHIFT + " .. key])
   assert(binds["SUPER + CTRL + " .. key])()
   assert(monitor_focus == dir, "wrong monitor focus shortcut")
 end
-check("SUPER + BRACKETLEFT", "move_to_monitor", "l")
-check("SUPER + BRACKETRIGHT", "move_to_monitor", "r")
+assert(not binds["SUPER + BRACKETLEFT"] and not binds["SUPER + BRACKETRIGHT"])
 check("SUPER + C", "scrolling", "fit active")
 check("SUPER + R", "scrolling", "colresize +conf")
 check("SUPER + MINUS", "scrolling", "colresize -0.1")
