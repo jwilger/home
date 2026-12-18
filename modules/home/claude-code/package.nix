@@ -1,10 +1,10 @@
 { pkgs }:
 pkgs.stdenvNoCC.mkDerivation rec {
   pname = "claude-code";
-  version = "2.1.351";
+  version = "2.1.352";
   src = pkgs.fetchurl {
     url = "https://downloads.claude.ai/claude-code-releases/${version}/linux-x64/claude";
-    hash = "sha256-z9Znw8EeXYZ4vCIwppVTvTlBMy+xY7IB3KcYdYRECFA=";
+    hash = "sha256-i8lKhG02U1HFicPiSbPBXeD0+nsX4yuQOtE32c/fovo=";
   };
   nativeBuildInputs = [
     pkgs.autoPatchelfHook
