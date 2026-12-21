@@ -37,6 +37,7 @@ let
       esac
 
       cutoff="$(( $(date +%s) - minimum_age_days * 86400 ))"
+      [ -d "$projects" ] || exit 0
 
       in_use() {
         local candidate process_path resolved
@@ -266,7 +267,7 @@ let
       record_target() {
         local modified rustc_info_modified size target
         target="$1"
-        [ -d "$target" ] || return
+        [ -d "$target" ] || return 0
         size="$(du -sk --one-file-system "$target" | cut -f1)"
         modified="$(stat -c %Y "$target")"
         if [ -f "$target/.rustc_info.json" ]; then
@@ -280,8 +281,11 @@ let
 
       record_target "$legacy_target"
       while IFS= read -r -d "" target; do
-        [ -f "''${target%/target}/Cargo.toml" ] && record_target "$target"
+        if [ -f "''${target%/target}/Cargo.toml" ]; then
+          record_target "$target"
+        fi
       done < <(
+        [ -d "$projects" ] || exit 0
         find "$projects" \
           \( -type d \( \
             -name .cache -o \

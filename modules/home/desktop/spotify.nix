@@ -1,12 +1,20 @@
 { lib, pkgs, ... }:
 let
   isX86_64Linux = pkgs.stdenv.hostPlatform.system == "x86_64-linux";
+  spotify = pkgs.symlinkJoin {
+    name = "spotify-${pkgs.spotify.version}-wayland";
+    paths = [ pkgs.spotify ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    # App launchers using systemd-run don't inherit the interactive shell's
+    # NIXOS_OZONE_WL. Make Spotify use native Wayland when available.
+    postBuild = ''
+      wrapProgram "$out/bin/spotify" \
+        --run 'if [[ -n "''${WAYLAND_DISPLAY:-}" ]]; then export NIXOS_OZONE_WL="''${NIXOS_OZONE_WL:-1}"; fi'
+    '';
+  };
 in
 lib.mkIf isX86_64Linux {
-  # Official Spotify desktop client
-  home.packages = with pkgs; [
-    spotify
-  ];
+  home.packages = [ spotify ];
 
   # Terminal-based Spotify client with full Home Manager integration
   programs.spotify-player = {
