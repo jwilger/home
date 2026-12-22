@@ -12,13 +12,23 @@ on:
         required: true
         type: string
       module:
-        description: File holding the version and hash
+        description: File holding the package pin
         required: true
         type: string
+      lock-file:
+        description: Optional flake lock file to commit with the version pin
+        required: false
+        type: string
+        default: ''
       package:
         description: Flake package to build before committing
         required: true
         type: string
+      timeout-minutes:
+        description: Job timeout, including any cold build
+        required: false
+        type: number
+        default: 45
       verify:
         description: Optional command; $package is the built store path
         required: false
@@ -34,7 +44,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
       contents: write
     steps:
@@ -46,15 +56,18 @@ jobs:
           github_access_token: ${{ github.token }}
       - name: Test the updaters
         run: python3 -m unittest discover -s tests -p 'test_*updater*.py'
-      - name: Update version and hash
+      - name: Update the package pin
         id: update
         env:
           GITHUB_TOKEN: ${{ github.token }}
           MODULE: ${{ inputs.module }}
+          LOCK_FILE: ${{ inputs.lock-file }}
           UPDATE: ${{ inputs.update }}
         run: |
           bash -euo pipefail -c "$UPDATE"
-          if ! git diff --quiet -- "$MODULE"; then
+          files=("$MODULE")
+          if [[ -n "$LOCK_FILE" ]]; then files+=("$LOCK_FILE"); fi
+          if ! git diff --quiet -- "${files[@]}"; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
           fi
       # A release that no longer builds fails here, before anything is
@@ -65,8 +78,8 @@ jobs:
           PACKAGE: ${{ inputs.package }}
           VERIFY: ${{ inputs.verify }}
         run: |
-          package=$(nix build ".#$PACKAGE" --no-link --print-out-paths \
-            --print-build-logs)
+          package=$(nix build ".#$PACKAGE" --no-update-lock-file --no-link \
+            --print-out-paths --print-build-logs)
           export package
           bash -euo pipefail -c "$VERIFY"
       - name: Commit and push update
@@ -75,11 +88,20 @@ jobs:
           BOT: 41898282+github-actions[bot]
           LABEL: ${{ inputs.label }}
           MODULE: ${{ inputs.module }}
+          LOCK_FILE: ${{ inputs.lock-file }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email "$BOT@users.noreply.github.com"
-          git add -- "$MODULE"
+          files=("$MODULE")
+          if [[ -n "$LOCK_FILE" ]]; then files+=("$LOCK_FILE"); fi
+          git add -- "${files[@]}"
           git commit -m "chore: update $LABEL"
+          # Flake inputs affect the whole build. If the base moved, fail and
+          # let the next run resolve the pin and build against the new base.
+          if [[ -n "$LOCK_FILE" ]]; then
+            git push
+            exit
+          fi
           # Another updater may have pushed while this package was building.
           for attempt in 1 2 3 4 5; do
             git pull --rebase

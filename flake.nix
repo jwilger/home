@@ -25,6 +25,7 @@
       url = "github:noctalia-dev/community-plugins/bb30b4a5b634c8a8dfea01a05e8d8f9389254236";
       flake = false;
     };
+    rex-rune.url = "github:shuv1337/rex-rune/v0.23.1";
     zjstatus.url = "github:dj95/zjstatus/v0.25.0";
   };
 
@@ -131,6 +132,7 @@
         claude-code = self.homeConfigurations."jwilger@jwilger-t14".config.jwilger.claudeCode.package;
         chatgpt = homePackage "chatgpt";
         claude-desktop = homePackage "claude-desktop";
+        rex-rune = homePackage "rex-rune";
       };
 
       checks.${system} = {

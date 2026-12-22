@@ -1,4 +1,12 @@
-{ ... }:
+{
+  jwilgerInputs,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  inherit (pkgs.stdenv.hostPlatform) isLinux system;
+in
 {
   imports = [
     (import ./chatgpt.nix)
@@ -17,4 +25,6 @@
     (import ./obs-studio.nix)
     (import ./obsbot.nix)
   ];
+
+  home.packages = lib.optionals isLinux [ jwilgerInputs.rex-rune.packages.${system}.rex-rune ];
 }

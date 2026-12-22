@@ -1,0 +1,24 @@
+name: Update Rex Rune
+
+on:
+  schedule:
+    - cron: '43 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    uses: ./.github/workflows/update-pin.yml
+    with:
+      label: Rex Rune
+      update: python3 scripts/update-rex-rune
+      module: flake.nix
+      lock-file: flake.lock
+      package: rex-rune
+      timeout-minutes: 90
+      # The upstream derivation runs its own version check inside the sandbox.
+      verify: |
+        test -x "$package/bin/rex-rune"
+        test -f "$package/share/applications/dev.shuv.rex-rune.desktop"

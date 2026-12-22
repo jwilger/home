@@ -247,6 +247,17 @@ Claude Code is a Nix package like the others. Its built-in updater is disabled,
 and activation removes the launcher left in `~/.local/bin` by the retired
 claude.ai installer.
 
+## Rex Rune updates
+
+Home Manager installs the Linux desktop app from the upstream
+[`shuv1337/rex-rune` flake](https://github.com/shuv1337/rex-rune). The **Update Rex
+Rune** workflow checks GitHub's latest stable release nightly at 09:43 UTC, or
+on manual dispatch. It ignores drafts and prereleases and never follows
+`master`. To check locally with an authenticated `gh` CLI, run
+`python3 scripts/update-rex-rune`; a new release updates the tag in `flake.nix`
+and refreshes its resolved inputs in `flake.lock`. CI builds `.#rex-rune` and
+checks the executable and desktop entry before committing both files.
+
 ## Automatic application on each machine
 
 The `home-auto-apply` user timer runs daily at 12:00 UTC (04:00 PST or 05:00 PDT),

@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Advance the Rex Rune flake input to its latest official stable release."""
+import json
+import pathlib
+import re
+import subprocess
+
+from pinlib import version_key
+
+REPO = 'shuv1337/rex-rune'
+TAG = r'v([0-9]+\.[0-9]+\.[0-9]+)'
+PIN = re.compile(r'(?m)^[ \t]*rex-rune\.url = "github:' + REPO + '/' + TAG + r'";$')
+
+
+def update(release, flake):
+    tag = release.get('tag_name')
+    if release.get('draft') is not False or release.get('prerelease') is not False:
+        raise ValueError('Expected a published stable Rex Rune release')
+    latest = re.fullmatch(TAG, tag) if isinstance(tag, str) else None
+    if not latest:
+        raise ValueError(f'Unexpected Rex Rune release tag: {tag!r}')
+
+    original = flake.read_text()
+    matches = list(PIN.finditer(original))
+    if len(matches) != 1:
+        raise ValueError('Expected exactly one tagged Rex Rune flake input')
+    current = matches[0]
+    if version_key(latest[1]) <= version_key(current[1]):
+        print(f'Rex Rune v{current[1]} is already at or newer than {tag}')
+        return
+
+    flake.write_text(original[:current.start(1)] + latest[1] + original[current.end(1):])
+    try:
+        # The changed tag invalidates this input's lock, without refreshing other inputs.
+        subprocess.run(['nix', 'flake', 'lock'], cwd=flake.parent, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        flake.write_text(original)
+        raise
+    print(f'Updated Rex Rune from v{current[1]} to {tag}')
+
+
+def main():
+    release = json.loads(subprocess.check_output(['gh', 'api', f'repos/{REPO}/releases/latest']))
+    update(release, pathlib.Path(__file__).resolve().parents[1] / 'flake.nix')
+
+
+if __name__ == '__main__':
+    main()
