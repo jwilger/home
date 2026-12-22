@@ -7,13 +7,13 @@
 let
   chatgpt = pkgs.stdenv.mkDerivation rec {
     pname = "chatgpt";
-    version = "26.1215.41732";
+    version = "26.1215.61830";
 
     src = pkgs.fetchurl {
       # The versioned pool path is immutable; the `latest` alias is replaced on
       # every release, which made each older pin unbuildable from source.
       url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_${version}_amd64.deb";
-      hash = "sha256-NfSQx8zEgijzQHjR8iYUnNdoswbCAV2OBTixEQEEG6E=";
+      hash = "sha256-Dt/4UNqI9ByNST8t111NsMh/lny3oqLFLxtXX/Hs+vw=";
     };
 
     nativeBuildInputs = with pkgs; [
