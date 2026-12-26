@@ -25,7 +25,7 @@
       url = "github:noctalia-dev/community-plugins/bb30b4a5b634c8a8dfea01a05e8d8f9389254236";
       flake = false;
     };
-    rex-rune.url = "github:shuv1337/rex-rune/v0.23.1";
+    rex-rune.url = "github:shuv1337/rex-rune/v0.24.0";
     zjstatus.url = "github:dj95/zjstatus/v0.25.0";
   };
 
