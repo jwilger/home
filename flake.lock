@@ -249,6 +249,22 @@
     },
     "nixpkgs_4": {
       "locked": {
+        "lastModified": 1794840529,
+        "narHash": "sha256-ySrWnmZB5UsZTYGHHnBjllT05O5iFjElCRS+mabtfP0=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "e21fec321d73511849707a7585e4ea155ee4bf40",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixpkgs-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_5": {
+      "locked": {
         "lastModified": 1793735720,
         "narHash": "sha256-smoxPKrzAhdGuFd2LLnG4m8P6IrZuW95DVyzjnlab7w=",
         "owner": "NixOS",
@@ -263,7 +279,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_5": {
+    "nixpkgs_6": {
       "locked": {
         "lastModified": 1787631388,
         "narHash": "sha256-vMiXptXarfSdJb1Gkc+FYVOAibuBRj7qxGa8z68q1Uw=",
@@ -315,9 +331,28 @@
         "type": "github"
       }
     },
+    "opencode": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_4"
+      },
+      "locked": {
+        "lastModified": 1797928588,
+        "narHash": "sha256-pkiPyOek0zTL6rzXarDC2mvJOozJckXx/H6IpHxELoc=",
+        "owner": "anomalyco",
+        "repo": "opencode",
+        "rev": "e78283a2217c8c7501c5b45a4687ab1781f8e8c2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "anomalyco",
+        "ref": "v2.6.7",
+        "repo": "opencode",
+        "type": "github"
+      }
+    },
     "rex-rune": {
       "inputs": {
-        "nixpkgs": "nixpkgs_4",
+        "nixpkgs": "nixpkgs_5",
         "zig": "zig"
       },
       "locked": {
@@ -345,6 +380,7 @@
         "nixpkgs-small": "nixpkgs-small",
         "noctalia": "noctalia",
         "noctalia-plugins": "noctalia-plugins",
+        "opencode": "opencode",
         "rex-rune": "rex-rune",
         "zjstatus": "zjstatus"
       }
@@ -460,7 +496,7 @@
       "inputs": {
         "crane": "crane",
         "flake-utils": "flake-utils_2",
-        "nixpkgs": "nixpkgs_5",
+        "nixpkgs": "nixpkgs_6",
         "rust-overlay": "rust-overlay"
       },
       "locked": {

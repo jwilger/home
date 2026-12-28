@@ -46,6 +46,7 @@ in
     ./hindsight.nix
     ./lazygit.nix
     ./lanyard.nix
+    ./opencode.nix
     ./packages.nix
     ./ssh.nix
     ./starship.nix
