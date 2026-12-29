@@ -50,6 +50,7 @@ in
     ./packages.nix
     ./ssh.nix
     ./starship.nix
+    ./t3code.nix
     ./theme.nix
     ./tmux.nix
     ./voxtype.nix

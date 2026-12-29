@@ -115,6 +115,28 @@ fresh login, also verify both monitors, bar clicks, window transfers, docking,
 and each layout in the live session; simulated tests cannot prove compositor
 animation, actual monitor timing, or rendered bar geometry.
 
+## T3 Code
+
+Home Manager installs both the **T3 Code** application (`t3code-desktop`) and
+its `t3` CLI from the pinned nixpkgs. Run `t3 --help` for CLI commands, or
+`t3 app .` to open the current directory in T3 Code. Update through Nix rather
+than the in-app updater or `t3 update`.
+
+The `t3code.service` systemd user unit starts automatically. With lingering
+already enabled on the T14, it starts at boot without a login. The backend
+listens on `127.0.0.1:3773`; Tailscale Serve provides private HTTPS on port
+8443 without changing the existing port 443 route or enabling Funnel.
+
+To pair a phone, join the same tailnet on the phone and run
+`t3 pair --tailscale --tailscale-serve-port 8443` on the T14. In the mobile
+app, open **Settings → Environments → Add environment**. Scan the QR code,
+or paste the T14's full Tailscale HTTPS address (including `:8443`) into
+**Address** and the value from `Token:` into **Code**. Keep the one-time
+pairing code private. The pinned nixpkgs build does not support T3 Connect.
+When the desktop app finds the running background server, choose **Turn off
+and open** to use the service instead of starting a second local server.
+Manage the service with `systemctl --user`, not `t3 service install`.
+
 ## Codex CLI and global agent tools
 
 Home Manager installs the pinned official Codex CLI bundle on both profiles,
