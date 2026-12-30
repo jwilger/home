@@ -2,11 +2,11 @@
 let
   claude-desktop = pkgs.stdenv.mkDerivation rec {
     pname = "claude-desktop";
-    version = "20.3155.2";
+    version = "20.10192.1";
 
     src = pkgs.fetchurl {
       url = "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_${version}_amd64.deb";
-      hash = "sha256-6ZmRvvOIW1AjfAq9ZSWdLFAfHU+GY478cIMg8OnbzdA=";
+      hash = "sha256-DJz/qqGj0PjlK5UDUe65M48RCmfr8qLf7bAXrtBaK2E=";
     };
 
     nativeBuildInputs = with pkgs; [
