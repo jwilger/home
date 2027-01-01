@@ -133,8 +133,14 @@ app, open **Settings → Environments → Add environment**. Scan the QR code,
 or paste the T14's full Tailscale HTTPS address (including `:8443`) into
 **Address** and the value from `Token:` into **Code**. Keep the one-time
 pairing code private. The pinned nixpkgs build does not support T3 Connect.
-When the desktop app finds the running background server, choose **Turn off
-and open** to use the service instead of starting a second local server.
+The desktop app and the background service cannot both start a server using
+`~/.t3`. Keep the desktop's **Local environment** off in **Settings →
+Environments** and pair it with the background server instead. If **This T3
+home is unavailable** prevents the app from opening, quit the app and set
+`"localEnvironmentEnabled": false` in `~/.t3/userdata/desktop-settings.json`,
+keeping the other settings. Reopen the app, run `t3 pair` on the same machine,
+and open the printed desktop pairing link for `127.0.0.1:3773`. Confirm the
+connection in the app to see the service's existing projects and threads.
 Manage the service with `systemctl --user`, not `t3 service install`.
 
 ## Codex CLI and global agent tools
