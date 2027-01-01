@@ -26,7 +26,7 @@
       flake = false;
     };
     opencode.url = "github:anomalyco/opencode/v2.6.7";
-    rex-rune.url = "github:shuv1337/rex-rune/v0.24.0";
+    rex-rune.url = "github:shuv1337/rex-rune/v0.25.1";
     zjstatus.url = "github:dj95/zjstatus/v0.25.0";
   };
 
